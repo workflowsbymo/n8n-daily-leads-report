@@ -1,0 +1,11 @@
+received_at,name,first_name,email,phone,service,budget,location,message,score,reason,reply_opening,status,follow_ups_sent,last_follow_up_at,replied_at
+2026-12-20T09:15:00+01:00,Chidi Obi,Chidi,chidi@example.com,,Pain or emergency,N50k - N200k,Lekki / Ajah,Tooth pain,Hot,test,test,New,0,,
+2026-12-20T11:40:00+01:00,Funmi Adebayo,Funmi,funmi@example.com,,Check-up and cleaning,Under N50k,Ikeja,Routine check,Warm,test,test,New,0,,
+2026-12-20T14:05:00+01:00,Ibrahim Musa,Ibrahim,ibrahim@example.com,,Dental implants,Under N50k,Outside Lagos,Price?,Cold,test,test,,,,
+2026-12-20T16:30:00+01:00,Ngozi Eze,Ngozi,ngozi@example.com,,Braces or aligners,N200k - N500k,Yaba / Surulere,Aligners,Hot,test,test,Replied,0,,2026-12-20T17:10:00+01:00
+2026-12-19T10:00:00+01:00,Seyi Johnson,Seyi,seyi@example.com,,Teeth whitening,N50k - N200k,Ikeja,Whitening,Warm,test,test,New,1,2026-12-20T09:00:00+01:00,
+2026-12-17T12:00:00+01:00,Bola Ade,Bola,bola@example.com,,Dental implants,Above N500k,Victoria Island / Ikoyi,Implant,Hot,test,test,Replied,2,2026-12-20T09:00:00+01:00,2026-12-20T13:20:00+01:00
+2026-12-13T08:00:00+01:00,Emeka Nwosu,Emeka,emeka@example.com,,Check-up and cleaning,Under N50k,Ikeja,Check,Warm,test,test,Unsubscribed,2,2026-12-16T09:00:00+01:00,2026-12-20T18:45:00+01:00
+2026-12-12T08:00:00+01:00,Halima Bello,Halima,halima@example.com,,Braces or aligners,Above N500k,Lekki / Ajah,Braces,Hot,test,test,Sequence done,3,2026-12-19T09:00:00+01:00,
+2026-12-20T23:30:00Z,Late Lead,Late,late@example.com,,Check-up and cleaning,Under N50k,Ikeja,After midnight,Warm,test,test,,,,
+2026-12-19T23:30:00Z,Night Owl,Night,night@example.com,,Check-up and cleaning,Under N50k,Ikeja,Just after midnight,Warm,test,test,New,0,,

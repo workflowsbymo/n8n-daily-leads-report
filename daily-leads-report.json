@@ -1,0 +1,219 @@
+{
+  "name": "Daily Leads Report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**Daily Leads Report:** every morning at 8am → reads the leads sheet → code counts yesterday's numbers → AI writes a 2–3 sentence summary from those numbers only → one email to the manager.",
+        "height": 140,
+        "width": 620
+      },
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        -200
+      ],
+      "id": "4416c352-ff0d-40a9-8960-ca01f2f375ad"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "name": "Every day 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -280,
+        0
+      ],
+      "id": "6a51db38-41bd-455c-830c-de81e9910947"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_SHEET_URL",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "PASTE_YOUR_SHEET_URL"
+        },
+        "options": {}
+      },
+      "name": "Get leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -60,
+        0
+      ],
+      "id": "c534df25-3137-4335-82c3-83014905ab67"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Work out the report numbers for one day (Lagos time). All counting happens here, not in the AI.\nconst REPORT_DATE = ''; // leave '' for yesterday; set 'YYYY-MM-DD' to test a specific day\nconst LAGOS_MS = 60 * 60 * 1000; // Lagos is UTC+1 all year\nconst lagosDay = (v) => {\n  const ms = Date.parse(v);\n  return Number.isNaN(ms) ? '' : new Date(ms + LAGOS_MS).toISOString().slice(0, 10);\n};\nconst day = REPORT_DATE || new Date(Date.now() + LAGOS_MS - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);\nconst rows = $input.all().map((i) => i.json).filter((r) => r.received_at);\nconst status = (r) => String(r.status || 'New').trim();\n\nconst newLeads = rows.filter((r) => lagosDay(r.received_at) === day);\nconst byScore = (s) => newLeads.filter((r) => r.score === s).length;\nconst followUps = rows.filter((r) => lagosDay(r.last_follow_up_at) === day);\nconst replies = rows.filter((r) => lagosDay(r.replied_at) === day && status(r) === 'Replied');\nconst unsubs = rows.filter((r) => lagosDay(r.replied_at) === day && status(r) === 'Unsubscribed');\nconst upToDay = rows.filter((r) => lagosDay(r.received_at) <= day);\nconst inSequence = upToDay.filter((r) => ['Hot', 'Warm'].includes(r.score) && status(r) === 'New' && Number(r.follow_ups_sent || 0) < 3);\nconst toCall = rows.filter((r) => status(r) === 'Replied');\nconst hotWaiting = upToDay.filter((r) => r.score === 'Hot' && status(r) === 'New');\n\nreturn [{\n  json: {\n    report_date: day,\n    new_leads: newLeads.length,\n    hot: byScore('Hot'),\n    warm: byScore('Warm'),\n    cold: byScore('Cold'),\n    follow_ups_sent: followUps.length,\n    replies: replies.length,\n    unsubscribes: unsubs.length,\n    in_sequence: inSequence.length,\n    to_call: toCall.map((r) => `${r.name} (${r.service})`),\n    hot_waiting: hotWaiting.map((r) => `${r.name} (${r.service})`),\n  },\n}];"
+      },
+      "name": "Count the day",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        0
+      ],
+      "id": "7e079c08-1a14-49b5-88d8-bf571ab84bc8"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write a 2–3 sentence summary for the manager of Bright Smile Dental, a dental clinic in Lagos, about yesterday's leads.\nUse ONLY these numbers and names. Never invent, estimate or calculate new numbers:\n{{ JSON.stringify($json) }}\nStart with what needs action today (people who replied and need a call, Hot leads still waiting), then sum up the day in one sentence. Plain text, no greeting, no sign-off, no bullet points, no emojis. If there were no new leads and nothing needs action, say so in one sentence."
+      },
+      "name": "Write summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        380,
+        0
+      ],
+      "id": "e2db4a36-c226-4f38-86b6-3acd0a3e8bd8"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        380,
+        220
+      ],
+      "id": "741bc4f1-6a82-4997-8b32-6a8e9bb20c92"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Build the report email. The numbers come from \"Count the day\"; the AI only adds the short summary.\nconst m = $('Count the day').item.json;\nconst esc = (s) => String(s).replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\nconst summary = esc(String($json.text || '').trim() || 'No summary today. See the numbers below.');\nconst list = (a) => (a.length ? a.map((x) => `<li>${esc(x)}</li>`).join('') : '<li>None</li>');\nconst row = (k, v) => `<tr><td style=\"padding:6px 12px;border-bottom:1px solid #eee\">${k}</td><td style=\"padding:6px 12px;border-bottom:1px solid #eee;text-align:right\"><b>${v}</b></td></tr>`;\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:560px\">\n<h2 style=\"margin:0 0 4px\">Daily leads report</h2>\n<p style=\"color:#666;margin:0 0 16px\">Bright Smile Dental &middot; ${m.report_date}</p>\n<p>${summary}</p>\n<table style=\"border-collapse:collapse;width:100%;margin:12px 0\">\n${row('New leads', m.new_leads)}\n${row('Hot / Warm / Cold', `${m.hot} / ${m.warm} / ${m.cold}`)}\n${row('Follow-up emails sent', m.follow_ups_sent)}\n${row('Replies', m.replies)}\n${row('Unsubscribed', m.unsubscribes)}\n${row('Leads still in the follow-up sequence', m.in_sequence)}\n</table>\n<h3 style=\"margin:16px 0 4px\">Replied: call them today</h3><ul>${list(m.to_call)}</ul>\n<h3 style=\"margin:16px 0 4px\">Hot leads still waiting for a reply</h3><ul>${list(m.hot_waiting)}</ul>\n</div>`;\nreturn { json: { ...m, subject: `Leads report ${m.report_date}: ${m.new_leads} new, ${m.hot} hot, ${m.replies} replies`, html } };"
+      },
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        0
+      ],
+      "id": "a2cb66a1-3289-4770-886c-cd5970dc7907"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_GMAIL_ADDRESS",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Send report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        0
+      ],
+      "id": "38114333-b251-4408-8652-32f4fd5f3f26"
+    }
+  ],
+  "connections": {
+    "Every day 8am": {
+      "main": [
+        [
+          {
+            "node": "Get leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get leads": {
+      "main": [
+        [
+          {
+            "node": "Count the day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count the day": {
+      "main": [
+        [
+          {
+            "node": "Write summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write summary": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lagos"
+  },
+  "tags": []
+}
